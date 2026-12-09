@@ -1,0 +1,35 @@
+﻿# Python
+venv/
+__pycache__/
+*.py[cod]
+*.pyo
+
+# Django
+*.log
+staticfiles/
+
+# Database
+db.sqlite3
+db.sqlite3-journal
+
+# Private documents and audit checkpoint
+private_uploads/
+private_audit_checkpoint.json
+private_audit_checkpoint.tmp
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Temporary test files
+test-document.pdf
+test-document.txt
