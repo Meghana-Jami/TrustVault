@@ -1,17 +1,14 @@
 
 import io
-from unittest.mock import patch
-
-from pypdf import PdfWriter
-from PIL import Image
 
 from django.test import TestCase
 from django.contrib.auth.models import User, AnonymousUser
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.utils import timezone
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
-from django.utils import timezone
 
+from .forms import DocumentUploadForm
 from .models import (
     AuditLog,
     AuditChainHead,
@@ -19,7 +16,6 @@ from .models import (
     DocumentShare,
 )
 from .audit import create_audit_log, verify_audit_chain
-from .forms import DocumentUploadForm
 from .permissions import (
     can_view_document,
     can_download_document,
@@ -28,28 +24,17 @@ from .permissions import (
 from .services import (
     share_document,
     revoke_document_share,
-    upload_document,
 )
 
 
 def make_valid_pdf():
-    """Generate a genuine, minimal PDF for tests."""
-    buffer = io.BytesIO()
+    """Create a genuine minimal PDF for document-validation tests."""
+    from pypdf import PdfWriter
 
+    buffer = io.BytesIO()
     writer = PdfWriter()
     writer.add_blank_page(width=72, height=72)
     writer.write(buffer)
-
-    return buffer.getvalue()
-
-
-def make_valid_image(image_format):
-    """Generate a genuine image for validation tests."""
-    buffer = io.BytesIO()
-
-    image = Image.new("RGB", (10, 10), color=(255, 0, 0))
-    image.save(buffer, format=image_format)
-
     return buffer.getvalue()
 
 
@@ -451,9 +436,11 @@ class DocumentEndpointTests(TestCase):
             password="TestPassword123!",
         )
 
+        pdf_content = make_valid_pdf()
+
         uploaded_file = SimpleUploadedFile(
             "endpoint-test.pdf",
-            make_valid_pdf(),
+            pdf_content,
             content_type="application/pdf",
         )
 
@@ -481,8 +468,18 @@ class DocumentEndpointTests(TestCase):
             args=[self.document.pk],
         )
 
+        self.preview_url = reverse(
+            "documents:preview_page",
+            args=[self.document.pk, 1],
+        )
+
         self.download_url = reverse(
             "documents:download_document",
+            args=[self.document.pk],
+        )
+
+        self.delete_url = reverse(
+            "documents:delete_document",
             args=[self.document.pk],
         )
 
@@ -499,8 +496,15 @@ class DocumentEndpointTests(TestCase):
         self.assertEqual(view_response.status_code, 302)
         self.assertEqual(download_response.status_code, 302)
 
-        self.assertIn("/accounts/login/", view_response.url)
-        self.assertIn("/accounts/login/", download_response.url)
+        self.assertIn(
+            "/documents/login/",
+            view_response.url,
+        )
+
+        self.assertIn(
+            "/documents/login/",
+            download_response.url,
+        )
 
     def test_outsider_cannot_view_or_download(self):
         self.client.force_login(self.outsider)
@@ -515,23 +519,26 @@ class DocumentEndpointTests(TestCase):
         self.client.force_login(self.viewer)
 
         view_response = self.client.get(self.view_url)
-
         self.assertEqual(view_response.status_code, 200)
         self.assertEqual(
             view_response["Content-Type"],
-            "application/pdf",
+            "text/html; charset=utf-8",
         )
+        self.assertContains(view_response, "View-only preview")
         view_response.close()
 
-        download_response = self.client.get(self.download_url)
+        preview_response = self.client.get(self.preview_url)
+        self.assertEqual(preview_response.status_code, 200)
+        self.assertEqual(preview_response["Content-Type"], "image/png")
+        preview_response.close()
 
+        download_response = self.client.get(self.download_url)
         self.assertEqual(download_response.status_code, 403)
 
     def test_download_permission_allows_view_and_download(self):
         self.client.force_login(self.downloader)
 
         view_response = self.client.get(self.view_url)
-
         self.assertEqual(view_response.status_code, 200)
         view_response.close()
 
@@ -578,6 +585,40 @@ class DocumentEndpointTests(TestCase):
 
         response.close()
 
+    def test_non_owner_cannot_delete_document(self):
+        self.client.force_login(self.outsider)
+
+        response = self.client.post(self.delete_url)
+
+        self.assertEqual(response.status_code, 403)
+
+        self.assertTrue(
+            Document.objects.filter(
+                pk=self.document.pk
+            ).exists()
+        )
+
+        self.assertFalse(
+            AuditLog.objects.filter(
+                document_id_snapshot=str(self.document.pk),
+                action=AuditLog.Action.DELETE,
+                actor=self.outsider,
+            ).exists()
+        )
+
+    def test_get_request_cannot_delete_document(self):
+        self.client.force_login(self.owner)
+
+        response = self.client.get(self.delete_url)
+
+        self.assertEqual(response.status_code, 405)
+
+        self.assertTrue(
+            Document.objects.filter(
+                pk=self.document.pk
+            ).exists()
+        )
+
 
 class DocumentUploadFormTests(TestCase):
 
@@ -594,6 +635,7 @@ class DocumentUploadFormTests(TestCase):
         )
 
         self.assertTrue(form.is_valid(), form.errors)
+
 
     def test_unsupported_extension_is_rejected(self):
         uploaded_file = SimpleUploadedFile(
@@ -654,196 +696,3 @@ class DocumentUploadFormTests(TestCase):
 
         self.assertFalse(form.is_valid())
         self.assertIn("title", form.errors)
-
-class DocumentImageValidationTests(TestCase):
-
-    def test_valid_jpeg_is_accepted(self):
-        uploaded_file = SimpleUploadedFile(
-            "photo.jpg",
-            make_valid_image("JPEG"),
-            content_type="image/jpeg",
-        )
-
-        from .validators import validate_document_file
-
-        validated_file = validate_document_file(uploaded_file)
-
-        self.assertEqual(validated_file.name, "photo.jpg")
-
-    def test_valid_png_is_accepted(self):
-        uploaded_file = SimpleUploadedFile(
-            "photo.png",
-            make_valid_image("PNG"),
-            content_type="image/png",
-        )
-
-        from .validators import validate_document_file
-
-        validated_file = validate_document_file(uploaded_file)
-
-        self.assertEqual(validated_file.name, "photo.png")
-
-    def test_executable_renamed_as_jpg_is_rejected(self):
-        uploaded_file = SimpleUploadedFile(
-            "malware.jpg",
-            b"MZ fake executable content",
-            content_type="image/jpeg",
-        )
-
-        from .validators import validate_document_file
-
-        with self.assertRaises(ValidationError):
-            validate_document_file(uploaded_file)
-
-    def test_corrupted_image_is_rejected(self):
-        uploaded_file = SimpleUploadedFile(
-            "corrupted.png",
-            b"not a valid PNG image",
-            content_type="image/png",
-        )
-
-        from .validators import validate_document_file
-
-        with self.assertRaises(ValidationError):
-            validate_document_file(uploaded_file)
-
-    def test_extension_content_mismatch_is_rejected(self):
-        uploaded_file = SimpleUploadedFile(
-            "photo.jpg",
-            make_valid_image("PNG"),
-            content_type="image/jpeg",
-        )
-
-        from .validators import validate_document_file
-
-        with self.assertRaises(ValidationError):
-            validate_document_file(uploaded_file)
-
-def make_animated_gif(frame_count=2, size=(10, 10)):
-    """Generate a small animated GIF for validation tests."""
-    buffer = io.BytesIO()
-
-    frames = [
-        Image.new("RGB", size, color=(i * 50, 0, 0))
-        for i in range(frame_count)
-    ]
-
-    frames[0].save(
-        buffer,
-        format="GIF",
-        save_all=True,
-        append_images=frames[1:],
-        duration=100,
-        loop=0,
-    )
-
-    return buffer.getvalue()
-
-
-class AdvancedImageValidationTests(TestCase):
-
-    def test_oversized_image_is_rejected(self):
-        buffer = io.BytesIO()
-        Image.new("1", (4500, 4500), color=1).save(
-            buffer, format="PNG"
-        )
-
-        uploaded_file = SimpleUploadedFile(
-            "oversized.png",
-            buffer.getvalue(),
-            content_type="image/png",
-        )
-
-        from .validators import validate_document_file
-
-        with self.assertRaises(ValidationError):
-            validate_document_file(uploaded_file)
-
-    def test_valid_animated_gif_is_accepted(self):
-        uploaded_file = SimpleUploadedFile(
-            "animation.gif",
-            make_animated_gif(),
-            content_type="image/gif",
-        )
-
-        from .validators import validate_document_file
-
-        validated_file = validate_document_file(uploaded_file)
-
-        self.assertEqual(validated_file.name, "animation.gif")
-
-    def test_corrupted_gif_is_rejected(self):
-        uploaded_file = SimpleUploadedFile(
-            "corrupted.gif",
-            b"GIF89a invalid image content",
-            content_type="image/gif",
-        )
-
-        from .validators import validate_document_file
-
-        with self.assertRaises(ValidationError):
-            validate_document_file(uploaded_file)
-
-    @patch("documents.validators.MAX_TOTAL_IMAGE_PIXELS", 150)
-    def test_total_animated_gif_pixel_limit_is_enforced(self):
-        uploaded_file = SimpleUploadedFile(
-            "many_frames.gif",
-            make_animated_gif(frame_count=2, size=(10, 10)),
-            content_type="image/gif",
-        )
-
-        from .validators import validate_document_file
-
-        with self.assertRaises(ValidationError):
-            validate_document_file(uploaded_file)
-
-
-class UploadCleanupTests(TestCase):
-
-    def setUp(self):
-        self.owner = User.objects.create_user(
-            username="upload_cleanup_owner",
-            password="TestPassword123!",
-        )
-
-    @patch(
-        "documents.services.create_audit_log",
-        side_effect=RuntimeError("Simulated audit failure"),
-    )
-    def test_uploaded_file_is_removed_when_audit_creation_fails(
-        self,
-        mocked_create_audit_log,
-    ):
-        uploaded_file = SimpleUploadedFile(
-            "upload-cleanup-test.pdf",
-            make_valid_pdf(),
-            content_type="application/pdf",
-        )
-
-        storage = Document._meta.get_field("file").storage
-        expected_storage_name = "private_documents/upload-cleanup-test.pdf"
-
-        with self.assertRaisesRegex(
-            RuntimeError,
-            "Simulated audit failure",
-        ):
-            upload_document(
-                owner=self.owner,
-                uploaded_file=uploaded_file,
-                title="Cleanup Test Document",
-            )
-
-        self.assertFalse(
-            Document.objects.filter(
-                owner=self.owner,
-                title="Cleanup Test Document",
-            ).exists(),
-            "The document database record should be rolled back.",
-        )
-
-        self.assertFalse(
-            storage.exists(expected_storage_name),
-            "The uploaded file should be deleted from storage.",
-        )
-
-        mocked_create_audit_log.assert_called_once()

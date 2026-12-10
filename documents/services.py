@@ -99,7 +99,6 @@ def upload_document(owner, uploaded_file, title):
     if not title or not title.strip():
         raise ValidationError("Document title is required.")
 
-    # Validate actual file content, not just its extension.
     validate_document_file(uploaded_file)
 
     document = Document(
@@ -109,11 +108,9 @@ def upload_document(owner, uploaded_file, title):
     )
 
     try:
-        # Save the file and document record.
         document.file = uploaded_file
         document.save()
 
-        # Create audit entry in the same database transaction.
         create_audit_log(
             actor=owner,
             action="upload",
@@ -124,8 +121,6 @@ def upload_document(owner, uploaded_file, title):
         )
 
     except Exception:
-        # Database transaction will roll back.
-        # Remove the stored file to prevent orphaned uploads.
         if document.file and document.file.name:
             try:
                 document.file.storage.delete(document.file.name)
@@ -138,3 +133,58 @@ def upload_document(owner, uploaded_file, title):
         raise
 
     return document
+
+
+def delete_document(owner, document):
+    """
+    Permanently delete a document.
+
+    Only the owner can delete it.
+    The audit entry is preserved.
+    The physical file is deleted after the database transaction commits.
+    """
+
+    if not can_manage_sharing(owner, document):
+        raise PermissionDenied(
+            "Only the document owner can delete this document."
+        )
+
+    document_id = document.pk
+    document_title = document.title
+    filename = document.original_filename
+    file_field = document.file
+    storage = file_field.storage
+    file_name = file_field.name
+
+    with transaction.atomic():
+        # Preserve deletion history before deleting the document.
+        create_audit_log(
+            actor=owner,
+            action="delete",
+            document=document,
+            details={
+                "document_id": document_id,
+                "title": document_title,
+                "filename": filename,
+            },
+        )
+
+        # DocumentShare records are removed through CASCADE.
+        document.delete()
+
+        # Delete physical file only after successful DB commit.
+        if file_name:
+            def remove_physical_file():
+                try:
+                    storage.delete(file_name)
+                except Exception:
+                    logger.exception(
+                        "Document record %s was deleted, but physical "
+                        "file cleanup failed: %s",
+                        document_id,
+                        file_name,
+                    )
+
+            transaction.on_commit(remove_physical_file)
+
+    return document_id

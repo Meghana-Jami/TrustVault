@@ -33,3 +33,6 @@ Thumbs.db
 # Temporary test files
 test-document.pdf
 test-document.txt
+
+# Local migration backups
+trustvault-backup/

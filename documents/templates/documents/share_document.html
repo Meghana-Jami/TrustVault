@@ -1,0 +1,140 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Share Document | TrustVault</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            padding: 30px 15px;
+            font-family: Arial, sans-serif;
+            background: #f4f6f9;
+            color: #222;
+        }
+
+        .container {
+            max-width: 500px;
+            margin: 50px auto;
+            padding: 30px;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+        }
+
+        h2 {
+            margin-top: 0;
+            color: #243b53;
+        }
+
+        .document-title {
+            margin-bottom: 25px;
+            color: #52616b;
+        }
+
+        label {
+            display: block;
+            margin: 15px 0 8px;
+            font-weight: bold;
+        }
+
+        input, select {
+            width: 100%;
+            padding: 11px;
+            border: 1px solid #ccd2d8;
+            border-radius: 6px;
+            font-size: 15px;
+        }
+
+        .help-text {
+            margin-top: 7px;
+            color: #667085;
+            font-size: 13px;
+            line-height: 1.5;
+        }
+
+        .errorlist {
+            color: #c0392b;
+            font-size: 13px;
+        }
+
+        button {
+            width: 100%;
+            margin-top: 25px;
+            padding: 12px;
+            border: none;
+            border-radius: 6px;
+            background: #2563eb;
+            color: white;
+            font-size: 16px;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #1d4ed8;
+        }
+
+        .back-link {
+            display: block;
+            margin-top: 20px;
+            text-align: center;
+            color: #2563eb;
+            text-decoration: none;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+
+        <h2>Share Document</h2>
+
+        <p class="document-title">
+            Document: <strong>{{ document.title }}</strong>
+        </p>
+
+        <form method="POST">
+            {% csrf_token %}
+
+            <label for="{{ form.username.id_for_label }}">
+                Username
+            </label>
+
+            {{ form.username }}
+            {{ form.username.errors }}
+
+            <p class="help-text">
+                Enter the username of the registered TrustVault user.
+            </p>
+
+            <label for="{{ form.permission.id_for_label }}">
+                Access Permission
+            </label>
+
+            {{ form.permission }}
+            {{ form.permission.errors }}
+
+            <p class="help-text">
+                <strong>View:</strong> User can preview the document but cannot download it.
+
+                <br><br>
+
+                <strong>Download:</strong> User can preview and download the document.
+            </p>
+
+            <button type="submit">Share Document</button>
+        </form>
+
+        <a href="{% url 'documents:dashboard' %}" class="back-link">
+            ← Back to Dashboard
+        </a>
+
+    </div>
+</body>
+</html>

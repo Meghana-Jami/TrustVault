@@ -20,8 +20,6 @@
             color: #202938;
         }
 
-        /* Header */
-
         header {
             background: #172554;
             color: white;
@@ -50,8 +48,6 @@
             background: #b91c1c;
         }
 
-        /* Main container */
-
         .container {
             max-width: 1100px;
             margin: 40px auto;
@@ -72,8 +68,6 @@
             color: #64748b;
         }
 
-        /* Upload button */
-
         .upload-btn {
             display: inline-block;
             background: #2563eb;
@@ -90,8 +84,6 @@
             background: #1d4ed8;
         }
 
-        /* Sections */
-
         .section {
             background: white;
             padding: 25px;
@@ -106,15 +98,9 @@
             font-size: 21px;
         }
 
-        /* Document cards */
-
         .document {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            padding: 16px 0;
+            padding: 18px 0;
             border-bottom: 1px solid #e5e7eb;
-            gap: 15px;
         }
 
         .document:last-child {
@@ -130,26 +116,113 @@
         .document p {
             color: #64748b;
             font-size: 14px;
+            margin-bottom: 8px;
             overflow-wrap: anywhere;
         }
 
-        .document a {
+        .actions {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 15px;
+            margin-top: 12px;
+        }
+
+        .actions a {
             text-decoration: none;
             color: #2563eb;
             font-weight: bold;
-            white-space: nowrap;
         }
 
-        .document a:hover {
+        .actions a:hover {
             text-decoration: underline;
+        }
+
+        .share-link {
+            color: #047857 !important;
+        }
+
+        .share-list {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 7px;
+            padding: 14px;
+            margin-top: 15px;
+        }
+
+        .share-list h4 {
+            margin-bottom: 12px;
+            color: #334155;
+        }
+
+        .share-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+            padding: 10px 0;
+            border-bottom: 1px solid #e5e7eb;
+        }
+
+        .share-item:last-child {
+            border-bottom: none;
+        }
+
+        .share-user {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .permission {
+            display: inline-block;
+            background: #dbeafe;
+            color: #1e40af;
+            padding: 5px 9px;
+            border-radius: 5px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+
+        .revoke-form,
+        .delete-form {
+            display: inline;
+        }
+
+        .revoke-btn {
+            background: #fee2e2;
+            color: #b91c1c;
+            border: none;
+            border-radius: 5px;
+            padding: 8px 12px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        .revoke-btn:hover {
+            background: #fecaca;
+        }
+
+        .delete-btn {
+            background: #dc2626;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            padding: 9px 13px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        .delete-btn:hover {
+            background: #991b1b;
         }
 
         .empty {
             color: #6b7280;
             padding: 10px 0;
         }
-
-        /* Messages */
 
         .messages {
             margin-bottom: 20px;
@@ -163,7 +236,10 @@
             margin-bottom: 10px;
         }
 
-        /* Responsive design */
+        .message.error {
+            background: #fee2e2;
+            color: #991b1b;
+        }
 
         @media (max-width: 600px) {
             header {
@@ -182,17 +258,19 @@
                 padding: 18px;
             }
 
-            .document {
+            .share-item {
                 align-items: flex-start;
                 flex-direction: column;
+            }
+
+            .actions {
+                gap: 12px;
             }
         }
     </style>
 </head>
 
 <body>
-
-    <!-- Header -->
 
     <header>
         <h2>TrustVault</h2>
@@ -207,8 +285,6 @@
         </form>
     </header>
 
-    <!-- Dashboard -->
-
     <main class="container">
 
         <div class="welcome">
@@ -216,26 +292,26 @@
             <p>Your secure document workspace.</p>
         </div>
 
-        <!-- Upload button -->
-
         <a class="upload-btn"
            href="{% url 'documents:upload' %}">
             + Upload New Document
         </a>
 
-        <!-- Success messages -->
-
         {% if messages %}
             <div class="messages">
+
                 {% for message in messages %}
-                    <div class="message">
+
+                    <div class="message {% if message.tags == 'error' %}error{% endif %}">
                         {{ message }}
                     </div>
+
                 {% endfor %}
+
             </div>
         {% endif %}
 
-        <!-- Owned documents -->
+        <!-- My Documents -->
 
         <section class="section">
 
@@ -250,9 +326,85 @@
                         <p>{{ document.original_filename }}</p>
                     </div>
 
-                    <a href="{% url 'documents:view_document' document.id %}">
-                        View Document
-                    </a>
+                    <div class="actions">
+
+                        <a href="{% url 'documents:view_document' document.id %}">
+                            View Document
+                        </a>
+
+                        <a href="{% url 'documents:download_document' document.id %}">
+                            Download
+                        </a>
+
+                        <a class="share-link"
+                           href="{% url 'documents:share_document' document.id %}">
+                            + Share Document
+                        </a>
+
+                        <!-- Permanent Delete -->
+
+                        <form class="delete-form"
+                              method="POST"
+                              action="{% url 'documents:delete_document' document.id %}"
+                              onsubmit="return confirm('WARNING: This will permanently delete this document and revoke access for everyone. This action cannot be undone. Are you sure?');">
+
+                            {% csrf_token %}
+
+                            <button type="submit" class="delete-btn">
+                                Delete Document
+                            </button>
+
+                        </form>
+
+                    </div>
+
+                    <!-- Active Shares -->
+
+                    <div class="share-list">
+
+                        <h4>Active Shares</h4>
+
+                        {% for share in document.active_shares %}
+
+                            <div class="share-item">
+
+                                <div class="share-user">
+
+                                    <strong>
+                                        {{ share.shared_with.username }}
+                                    </strong>
+
+                                    <span class="permission">
+                                        {{ share.get_permission_display }}
+                                    </span>
+
+                                </div>
+
+                                <form class="revoke-form"
+                                      method="POST"
+                                      action="{% url 'documents:revoke_share' document.id share.shared_with.id %}"
+                                      onsubmit="return confirm('Are you sure you want to revoke access for this user?');">
+
+                                    {% csrf_token %}
+
+                                    <button type="submit"
+                                            class="revoke-btn">
+                                        Revoke Access
+                                    </button>
+
+                                </form>
+
+                            </div>
+
+                        {% empty %}
+
+                            <p class="empty">
+                                This document has not been shared yet.
+                            </p>
+
+                        {% endfor %}
+
+                    </div>
 
                 </div>
 
@@ -266,7 +418,7 @@
 
         </section>
 
-        <!-- Shared documents -->
+        <!-- Shared With Me -->
 
         <section class="section">
 
@@ -278,12 +430,43 @@
 
                     <div>
                         <strong>{{ document.title }}</strong>
-                        <p>Owner: {{ document.owner.username }}</p>
+
+                        <p>
+                            Owner: {{ document.owner.username }}
+                        </p>
                     </div>
 
-                    <a href="{% url 'documents:view_document' document.id %}">
-                        View Document
-                    </a>
+                    {% with share=document.current_user_shares.0 %}
+
+                        {% if share %}
+
+                            <p>
+                                Your permission:
+
+                                <span class="permission">
+                                    {{ share.get_permission_display }}
+                                </span>
+                            </p>
+
+                        {% endif %}
+
+                        <div class="actions">
+
+                            <a href="{% url 'documents:view_document' document.id %}">
+                                View Document
+                            </a>
+
+                            {% if share.permission == "download" %}
+
+                                <a href="{% url 'documents:download_document' document.id %}">
+                                    Download
+                                </a>
+
+                            {% endif %}
+
+                        </div>
+
+                    {% endwith %}
 
                 </div>
 

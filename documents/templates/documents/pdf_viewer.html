@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{ document.title|escape }} | TrustVault</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #eef1f7; color: #1d2b4f; font-family: Arial, sans-serif; }
+    header { position: sticky; top: 0; z-index: 2; background: #192957; color: white; padding: 16px 5%; box-shadow: 0 2px 8px #0002; }
+    header h1 { margin: 0 0 8px; font-size: 22px; }
+    header p { margin: 0 0 8px; color: #e1e7f5; font-size: 14px; }
+    header a { color: white; }
+    main { max-width: 1000px; margin: 24px auto; padding: 0 16px; }
+    .pdf-page { margin: 0 auto 24px; background: white; box-shadow: 0 2px 12px #0002; }
+    .pdf-page img { display: block; width: 100%; height: auto; user-select: none; -webkit-user-drag: none; }
+    @media (max-width: 600px) { header { padding: 14px 16px; } main { margin-top: 16px; } }
+    @media print { header { display: none; } body { background: white; } .pdf-page { box-shadow: none; break-after: page; } }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>{{ document.title|escape }}</h1>
+    <p>View-only preview. TrustVault controls access to the original file.</p>
+    <a href="{% url 'documents:dashboard' %}">Back to dashboard</a>
+  </header>
+  <main>
+    {% for page_number in page_numbers %}
+      <section class="pdf-page" aria-label="Page {{ page_number }}">
+        <img src="{% url 'documents:preview_page' document.id page_number %}"
+             alt="Page {{ page_number }} of {{ document.title }}"
+             loading="lazy" draggable="false">
+      </section>
+    {% endfor %}
+  </main>
+</body>
+</html>
