@@ -77,6 +77,8 @@ INSTALLED_APPS = [
     "documents.apps.DocumentsConfig",
     "storages",
 ]
+
+
 # --------------------------------------------------
 # Middleware
 # --------------------------------------------------
@@ -211,6 +213,12 @@ X_FRAME_OPTIONS = "DENY"
 SECURE_REFERRER_POLICY = "same-origin"
 
 if not DEBUG:
+    # Trust Render's HTTPS proxy header.
+    SECURE_PROXY_SSL_HEADER = (
+        "HTTP_X_FORWARDED_PROTO",
+        "https",
+    )
+
     SECURE_SSL_REDIRECT = env_bool(
         "DJANGO_SECURE_SSL_REDIRECT", True
     )
