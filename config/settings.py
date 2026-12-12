@@ -42,11 +42,17 @@ AUDIT_CHECKPOINT_FILE = BASE_DIR / "private_audit_checkpoint.json"
 # Hosts and CSRF
 # --------------------------------------------------
 
+allowed_hosts_env = os.environ.get("DJANGO_ALLOWED_HOSTS")
+
+if not DEBUG and not allowed_hosts_env:
+    raise RuntimeError(
+        "DJANGO_ALLOWED_HOSTS must be configured in production."
+    )
+
 ALLOWED_HOSTS = [
     host.strip()
-    for host in os.environ.get(
-        "DJANGO_ALLOWED_HOSTS",
-        "localhost,127.0.0.1,testserver"
+    for host in (
+        allowed_hosts_env or "localhost,127.0.0.1,testserver"
     ).split(",")
     if host.strip()
 ]
@@ -227,8 +233,11 @@ if not DEBUG:
     CSRF_COOKIE_SECURE = True
 
     SECURE_HSTS_SECONDS = int(
-        os.environ.get("DJANGO_HSTS_SECONDS", "0")
+    os.environ.get("DJANGO_HSTS_SECONDS", "31536000")
     )
+
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = False
+    SECURE_HSTS_PRELOAD = False
 
 
 # --------------------------------------------------

@@ -22,6 +22,11 @@ class PrivateFileSystemStorage(Storage):
                 "true", "1", "yes", "on"
             )
 
+            if not settings.DEBUG and not use_tigris:
+                raise ImproperlyConfigured(
+                    "Tigris storage must be enabled in production."
+                )
+
         if use_tigris:
             required_variables = [
                 "AWS_ACCESS_KEY_ID",
