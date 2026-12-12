@@ -7,6 +7,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.utils import timezone
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
+from unittest.mock import patch
 
 from .forms import DocumentUploadForm
 from .models import (
@@ -117,6 +118,18 @@ class AuditChainTests(TestCase):
 
         with self.assertRaises(ValueError):
             entry.delete()
+
+    def test_checkpoint_is_created_after_audit_transaction_commits(self):
+        with patch("documents.checkpoint.create_checkpoint") as mock_checkpoint:
+            with self.captureOnCommitCallbacks(execute=True) as callbacks:
+                create_audit_log(
+                    actor=self.user,
+                    action=AuditLog.Action.LOGIN,
+                    details={"test": "checkpoint_callback"},
+                )
+
+        self.assertEqual(len(callbacks), 1)
+        mock_checkpoint.assert_called_once_with()
 
 
 class DocumentPermissionTests(TestCase):

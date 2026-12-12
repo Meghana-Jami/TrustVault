@@ -1,10 +1,30 @@
 
 import hashlib
 import json
+import logging
 
 from django.db import transaction
 
 from .models import AuditChainHead, AuditLog
+
+
+logger = logging.getLogger(__name__)
+
+
+def create_checkpoint_after_commit():
+    """
+    Create a signed checkpoint only after the audit transaction commits.
+    Checkpoint failures must not undo an already committed audit event.
+    """
+    try:
+        from .checkpoint import create_checkpoint
+
+        create_checkpoint()
+
+    except Exception:
+        logger.exception(
+            "Audit checkpoint creation failed after database commit."
+        )
 
 
 def calculate_entry_hash(
@@ -86,6 +106,12 @@ def create_audit_log(
             "last_entry_hash",
             "updated_at",
         ]
+    )
+
+    # Schedule checkpoint creation after the outermost transaction commits.
+    transaction.on_commit(
+        create_checkpoint_after_commit,
+        robust=True,
     )
 
     return entry
